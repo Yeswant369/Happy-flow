@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- PWA Primary Meta Tags -->
+    <meta name="theme-color" content="#ff4d6d">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HappyFlow">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="description" content="HappyFlow - Your cute and robust personal period tracker.">
+    
+    <link id="manifest-link" rel="manifest">
+    <link rel="apple-touch-icon" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/svgs/solid/heart.svg">
+
+    <title>HappyFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        :root {
+            --primary: #ff4d6d;
+            --primary-light: #ffccd5;
+            --bg-soft: #fffafa;
+            --cute-purple: #a29bfe;
+            --bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-soft);
+            color: #2d3436;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+            padding-top: env(safe-area-inset-top);
+        }
+
+        #splash-screen {
+            position: fixed; inset: 0; background: white; z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.6s ease-out, visibility 0.6s;
+        }
+
+        .puppy-container { width: 150px; height: 150px; margin-bottom: 20px; }
+        @keyframes tailWag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(20deg); } }
+        @keyframes earWiggle { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.1); } }
+        .wag-tail { animation: tailWag 0.4s infinite ease-in-out; transform-origin: bottom left; }
+        .wiggle-ears { animation: earWiggle 0.8s infinite ease-in-out; transform-origin: top; }
+
+        .squish { transition: transform 0.3s var(--bounce); }
+        .squish:active { transform: scale(0.92); }
+
+        @keyframes jelly {
+            0%, 100% { transform: scale(1, 1); }
+            50% { transform: scale(1.03, 0.97); }
+        }
+        .jelly-float { animation: jelly 4s infinite ease-in-out; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 77, 109, 0.08);
+            border-radius: 28px;
+            box-shadow: 0 8px 32px rgba(255, 77, 109, 0.05);
+        }
+
+        .calendar-grid div {
+            aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
+            font-size: 0.9rem; font-weight: 600; border-radius: 50%; position: relative;
+            transition: all 0.2s var(--bounce);
+        }
+
+        .period-day { background-color: var(--primary) !important; color: white !important; box-shadow: 0 4px 12px rgba(255, 77, 109, 0.3); }
+        .predicted-period { background-color: var(--primary-light) !important; color: #ff4d6d; }
+        .ovulation-day { background-color: #00d084 !important; color: white !important; }
+        .fertile-window { background-color: #ebffef !important; border: 2px solid #00d084; }
+        .today { border: 2.5px solid var(--primary); font-weight: 800; color: var(--primary); }
+        
+        .symptom-dot {
+            position: absolute; bottom: 6px; width: 5px; height: 5px;
+            border-radius: 50%; background: var(--cute-purple);
+        }
+
+        .bottom-sheet {
+            transform: translateY(100%);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.15);
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .bottom-sheet.open { transform: translateY(0); }
+        .sheet-content {
+            overflow-y: auto;
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .toggle-btn {
+            padding: 14px; border-radius: 20px; border: 2px solid #f1f2f6;
+            font-size: 13px; font-weight: 700; transition: all 0.3s var(--bounce);
+            text-align: center;
+        }
+        .toggle-btn.active { background: var(--primary); color: white; border-color: var(--primary); transform: scale(1.05); }
+
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #e2e8f0; transition: .4s; border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 18px; width: 18px;
+            left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(20px); }
+    </style>
+</head>
+<body class="pb-32">
+
+    <!-- Splash Screen -->
+    <div id="splash-screen">
+        <div class="puppy-container">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                <path class="wag-tail" d="M40 140 Q 20 120 30 100" stroke="#8B4513" stroke-width="8" fill="none" stroke-linecap="round" />
+                <ellipse cx="100" cy="140" rx="50" ry="35" fill="#A0522D" />
+                <circle cx="100" cy="80" r="45" fill="#A0522D" />
+                <path class="wiggle-ears" d="M65 50 Q 55 20 75 40 Z" fill="#8B4513" />
+                <path class="wiggle-ears" d="M135 50 Q 145 20 125 40 Z" fill="#8B4513" />
+                <circle cx="85" cy="75" r="5" fill="black" />
+                <circle cx="115" cy="75" r="5" fill="black" />
+                <circle cx="100" cy="88" r="4" fill="black" />
+            </svg>
+        </div>
+        <h2 class="text-3xl font-black text-pink-500 mb-2 text-center">Hi buddy!</h2>
+        <p class="text-gray-400 font-bold uppercase tracking-widest text-[10px] text-center px-6">Your HappyFlow is ready for you</p>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md px-6 py-4 flex justify-between items-center border-b border-gray-50">
+        <div>
+            <p id="current-date-display" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5"></p>
+            <h1 class="text-2xl font-black text-gray-800 tracking-tight">Happy<span class="text-pink-500">Flow</span></h1>
+        </div>
+        <button onclick="openSettings()" class="w-11 h-11 rounded-2xl bg-gray-50 flex items-center justify-center active:scale-90 squish">
+            <i class="fa-solid fa-sliders text-gray-700"></i>
+        </button>
+    </header>
+
+    <main class="px-5 mt-4 space-y-8 max-w-md mx-auto">
+
+        <!-- Status Tracker -->
+        <section class="flex flex-col items-center justify-center py-6">
+            <div class="relative w-[240px] h-[240px] flex items-center justify-center jelly-float">
+                <div class="absolute inset-0 border-[12px] border-pink-100 rounded-full opacity-30"></div>
+                <div class="status-inner-content">
+                    <span class="text-gray-400 text-[10px] font-extrabold uppercase tracking-[0.2em] mb-1">Cycle Day</span>
+                    <span id="cycle-day-number" class="text-6xl font-black text-gray-800 tracking-tighter">--</span>
+                    <span id="cycle-phase" class="text-sm font-bold text-pink-500 mt-2">Ready?</span>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center space-y-4 w-full">
+                <p id="prediction-text" class="text-gray-500 text-sm font-semibold px-4"></p>
+                <button onclick="openModal(new Date())" class="w-full py-5 bg-pink-500 text-white rounded-[28px] font-bold text-lg shadow-xl shadow-pink-200 squish active:scale-95 transition-all">
+                    Log Period Start
+                </button>
+            </div>
+        </section>
+
+        <!-- Stats Grid -->
+        <section class="grid grid-cols-2 gap-4">
+            <div class="glass-card p-5 text-center squish">
+                <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-chart-line text-indigo-500"></i>
+                </div>
+                <h3 class="text-[9px] text-gray-400 uppercase font-black tracking-widest">Variability</h3>
+                <p id="variability-text" class="text-lg font-bold text-gray-800 mt-1">Stable</p>
+            </div>
+            <div class="glass-card p-5 text-center squish">
+                <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-calendar-check text-blue-500"></i>
+                </div>
+                <h3 class="text-[9px] text-gray-400 uppercase font-black tracking-widest">Avg Cycle</h3>
+                <p id="avg-cycle-display" class="text-lg font-bold text-gray-800 mt-1">28d</p>
+            </div>
+        </section>
+
+        <!-- Calendar -->
+        <section class="glass-card p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="calendar-month-year" class="font-extrabold text-xl text-gray-800">Month 202X</h2>
+                <div class="flex gap-4">
+                    <button onclick="changeMonth(-1)" class="w-8 h-8 flex items-center justify-center squish"><i class="fa-solid fa-chevron-left text-gray-300"></i></button>
+                    <button onclick="changeMonth(1)" class="w-8 h-8 flex items-center justify-center squish"><i class="fa-solid fa-chevron-right text-gray-300"></i></button>
+                </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center mb-4 text-[10px] font-bold text-gray-300 uppercase">
+                <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+            </div>
+            <div id="calendar-days" class="grid grid-cols-7 gap-1 calendar-grid"></div>
+        </section>
+    </main>
+
+    <!-- UI Overlays -->
+    <div id="modal-overlay" class="fixed inset-0 bg-gray-900/40 hidden z-40 backdrop-blur-[2px]" onclick="closeAllModals()"></div>
+    
+    <!-- Logging Sheet -->
+    <div id="log-modal" class="bottom-sheet fixed bottom-0 left-0 right-0 glass-card rounded-t-[44px] z-50 max-w-md mx-auto bg-white shadow-2xl">
+        <div class="py-4 w-full flex justify-center sticky top-0 bg-white rounded-t-[44px] z-10">
+            <div class="w-16 h-1.5 bg-gray-200 rounded-full"></div>
+        </div>
+        
+        <div class="sheet-content px-8 pb-8">
+            <!-- Normal Log Header -->
+            <div id="log-header-active">
+                <h2 class="text-2xl font-extrabold mb-1">Happy Log</h2>
+                <p id="modal-date-label" class="text-[11px] text-pink-500 mb-6 uppercase font-black tracking-widest">Logging for Today</p>
+            </div>
+
+            <!-- Future Prediction Header -->
+            <div id="log-header-future" class="hidden">
+                <h2 class="text-2xl font-extrabold mb-1 text-pink-500">Prediction 🌸</h2>
+                <p id="modal-date-label-future" class="text-[11px] text-gray-400 mb-6 uppercase font-black tracking-widest">Coming up on Jan 24</p>
+            </div>
+            
+            <div id="log-body-active" class="space-y-8">
+                <!-- Period Toggle -->
+                <div class="space-y-3">
+                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Flow Today?</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="updateLogKey('isPeriod', true)" id="btn-period-yes" class="toggle-btn squish">Yes, Flowing</button>
+                        <button onclick="updateLogKey('isPeriod', false)" id="btn-period-no" class="toggle-btn squish">No Flow</button>
+                    </div>
+                </div>
+
+                <!-- Cramps -->
+                <div class="space-y-3">
+                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Cramps / Pain</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="updateLogKey('pain', 0)" class="toggle-btn pain-opt squish" data-val="0">None</button>
+                        <button onclick="updateLogKey('pain', 1)" class="toggle-btn pain-opt squish" data-val="1">Mild</button>
+                        <button onclick="updateLogKey('pain', 2)" class="toggle-btn pain-opt squish" data-val="2">Strong</button>
+                    </div>
+                </div>
+
+                <!-- Mood -->
+                <div class="space-y-3">
+                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest block">Energy & Mood</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="updateLogKey('mood', 'happy')" class="toggle-btn mood-opt squish" data-val="happy">✨ Happy</button>
+                        <button onclick="updateLogKey('mood', 'tired')" class="toggle-btn mood-opt squish" data-val="tired">🥱 Tired</button>
+                        <button onclick="updateLogKey('mood', 'moody')" class="toggle-btn mood-opt squish" data-val="moody">😤 Moody</button>
+                    </div>
+                </div>
+
+                <button onclick="closeModal()" class="w-full py-5 bg-pink-500 text-white rounded-[24px] font-bold shadow-lg shadow-pink-100 squish">Done Logging</button>
+            </div>
+
+            <!-- Prediction Body -->
+            <div id="log-body-future" class="hidden space-y-6">
+                <div class="p-6 bg-pink-50/50 rounded-3xl border border-pink-100 text-center">
+                    <i class="fa-solid fa-sparkles text-pink-400 text-3xl mb-4 block"></i>
+                    <p id="future-prediction-summary" class="text-gray-700 font-bold leading-relaxed"></p>
+                    <p class="text-[10px] text-gray-400 font-black uppercase mt-4">Wait for the day to log! 🌸</p>
+                </div>
+                <button onclick="closeModal()" class="w-full py-5 bg-gray-100 text-gray-600 rounded-[24px] font-bold squish">Cool, thanks!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="settings-modal" class="fixed inset-0 flex items-center justify-center hidden z-50 px-6">
+        <div class="glass-card w-full max-w-sm p-8 animate-scale-in">
+            <h2 class="text-2xl font-black mb-1">Settings</h2>
+            <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-6">Profile & Reminders</p>
+            
+            <div class="space-y-4">
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
+                    <span class="text-sm font-bold">Push Reminders</span>
+                    <label class="switch"><input type="checkbox" id="notify-toggle" onchange="toggleNotifications()"><span class="slider"></span></label>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2">Avg Cycle Length (Days)</label>
+                    <input type="number" id="setting-cycle-len" class="w-full p-4 bg-gray-50 rounded-2xl font-bold outline-none border-2 border-transparent focus:border-pink-200 transition-all squish" placeholder="e.g. 28">
+                </div>
+                
+                <div class="pt-4 border-t border-gray-100 space-y-3">
+                    <button onclick="saveSettings()" class="w-full py-4 bg-pink-500 text-white rounded-2xl font-bold squish shadow-lg shadow-pink-100">Apply Changes</button>
+                    <button onclick="requestReset()" class="w-full py-4 text-red-500 text-[10px] font-black uppercase tracking-widest squish">Reset Everything</button>
+                    <button onclick="closeSettings()" class="w-full py-4 bg-gray-100 rounded-2xl font-bold squish">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let appData = {
+            settings: { cycleLength: 28, periodLength: 5, notifications: false },
+            logs: {}, viewDate: new Date()
+        };
+
+        let activeDate = new Date();
+
+        // Robust HappyEngine Algorithm
+        function getAnalytics() {
+            const logDates = Object.keys(appData.logs).filter(d => appData.logs[d].isPeriod).sort((a,b)=>new Date(a)-new Date(b));
+            if (!logDates.length) return { starts: [], lengths: [], avg: appData.settings.cycleLength, sd: 0 };
+
+            const starts = [];
+            let currentStart = logDates[0];
+            for(let i=1; i<logDates.length; i++) {
+                if ((new Date(logDates[i]) - new Date(logDates[i-1]))/86400000 > 2) {
+                    starts.push(new Date(currentStart)); currentStart = logDates[i];
+                }
+            }
+            starts.push(new Date(currentStart));
+
+            const lengths = [];
+            for(let i=1; i<starts.length; i++) {
+                const len = Math.round((starts[i] - starts[i-1])/86400000);
+                if (len >= 18 && len <= 45) lengths.push(len);
+            }
+
+            const historyAvg = lengths.length ? lengths.reduce((a,b)=>a+b,0)/lengths.length : appData.settings.cycleLength;
+            const finalAvg = Math.round((historyAvg * 0.7) + (appData.settings.cycleLength * 0.3));
+            
+            const mean = lengths.length ? meanOf(lengths) : finalAvg;
+            const variance = lengths.length ? lengths.reduce((a,b)=>a + Math.pow(b-mean, 2), 0)/lengths.length : 0;
+            const sd = Math.sqrt(variance);
+
+            return { starts, lengths, avg: finalAvg, sd };
+        }
+
+        const meanOf = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
+
+        function getPredictions() {
+            const stats = getAnalytics();
+            if (!stats.starts.length) return null;
+            const lastStart = stats.starts[stats.starts.length-1];
+            const nextStart = addDays(lastStart, stats.avg);
+            const ovulation = addDays(nextStart, -14);
+            const windowExpansion = Math.ceil(stats.sd);
+            return {
+                lastStart, nextStart, ovulation,
+                fertileStart: addDays(ovulation, -5 - windowExpansion),
+                fertileEnd: addDays(ovulation, 1 + windowExpansion),
+                avg: stats.avg, sd: stats.sd
+            };
+        }
+
+        function updateUI() {
+            const preds = getPredictions();
+            const today = new Date(); today.setHours(0,0,0,0);
+            const dayNum = document.getElementById('cycle-day-number');
+            const phase = document.getElementById('cycle-phase');
+            const predText = document.getElementById('prediction-text');
+            const variability = document.getElementById('variability-text');
+            const avgDisp = document.getElementById('avg-cycle-display');
+
+            if (!preds) {
+                dayNum.innerText = "--"; phase.innerText = "Log Period";
+                predText.innerText = "Log your start date for Buddy predictions!";
+                if (avgDisp) avgDisp.innerText = appData.settings.cycleLength + 'd';
+            } else {
+                const diff = Math.floor((today - preds.lastStart)/86400000)+1;
+                dayNum.innerText = diff;
+                if (avgDisp) avgDisp.innerText = preds.avg + 'd';
+                if (variability) variability.innerText = preds.sd < 1.5 ? "Stable" : (preds.sd < 3 ? "Variable" : "Irregular");
+                
+                if (appData.logs[dateToKey(today)]?.isPeriod) phase.innerText = "Menstruation";
+                else if (today >= preds.fertileStart && today <= preds.fertileEnd) phase.innerText = "Fertility Peak";
+                else phase.innerText = diff > 14 ? "Luteal Phase" : "Follicular Phase";
+
+                const daysTo = Math.ceil((preds.nextStart - today)/86400000);
+                predText.innerText = daysTo >= 0 ? `Next period in ${daysTo} days` : `Cycle is ${Math.abs(daysTo)} days late`;
+            }
+            renderCalendar(); saveToStorage();
+        }
+
+        function renderCalendar() {
+            const container = document.getElementById('calendar-days');
+            if (!container) return; container.innerHTML = '';
+            const y = appData.viewDate.getFullYear(), m = appData.viewDate.getMonth();
+            const monthLabel = document.getElementById('calendar-month-year');
+            if (monthLabel) monthLabel.innerText = new Intl.DateTimeFormat('en-US', {month:'long', year:'numeric'}).format(appData.viewDate);
+            
+            const preds = getPredictions();
+            for(let i=0; i<new Date(y,m,1).getDay(); i++) container.appendChild(document.createElement('div'));
+            for(let d=1; d<=new Date(y,m+1,0).getDate(); d++) {
+                const date = new Date(y,m,d), k = dateToKey(date), el = document.createElement('div');
+                el.innerText = d;
+                if (k === dateToKey(new Date())) el.classList.add('today');
+                if (appData.logs[k]?.isPeriod) el.classList.add('period-day');
+                if (preds) {
+                    if (date >= preds.nextStart && date < addDays(preds.nextStart, 5)) el.classList.add('predicted-period');
+                    if (dateToKey(date) === dateToKey(preds.ovulation)) el.classList.add('ovulation-day');
+                    else if (date >= preds.fertileStart && date <= preds.fertileEnd) el.classList.add('fertile-window');
+                }
+                if (appData.logs[k]?.pain > 0 || appData.logs[k]?.mood) {
+                    const dot = document.createElement('div'); dot.className = 'symptom-dot'; el.appendChild(dot);
+                }
+                el.onclick = () => openModal(date);
+                container.appendChild(el);
+            }
+        }
+
+        function openModal(date) {
+            activeDate = new Date(date);
+            activeDate.setHours(0,0,0,0);
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            const isFuture = activeDate > today;
+            const log = appData.logs[dateToKey(activeDate)] || {};
+            
+            // Header Logic
+            const headerActive = document.getElementById('log-header-active');
+            const headerFuture = document.getElementById('log-header-future');
+            const dateLabelActive = document.getElementById('modal-date-label');
+            const dateLabelFuture = document.getElementById('modal-date-label-future');
+            const bodyActive = document.getElementById('log-body-active');
+            const bodyFuture = document.getElementById('log-body-future');
+
+            if (isFuture) {
+                headerActive.classList.add('hidden');
+                headerFuture.classList.remove('hidden');
+                bodyActive.classList.add('hidden');
+                bodyFuture.classList.remove('hidden');
+                
+                dateLabelFuture.innerText = `Prediction for ${activeDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
+                
+                // Prediction Logic for Summary
+                const preds = getPredictions();
+                const summaryText = document.getElementById('future-prediction-summary');
+                if (preds) {
+                    const diff = Math.floor((activeDate - preds.lastStart)/86400000)+1;
+                    let phaseName = "";
+                    if (activeDate >= preds.nextStart && activeDate < addDays(preds.nextStart, 5)) phaseName = "Menstruation Expected";
+                    else if (activeDate >= preds.fertileStart && activeDate <= preds.fertileEnd) phaseName = "Fertility Window";
+                    else phaseName = diff > 14 ? "Luteal Phase" : "Follicular Phase";
+                    
+                    summaryText.innerText = `You'll likely be on Day ${diff} of your cycle, in the ${phaseName}.`;
+                } else {
+                    summaryText.innerText = "Log your last cycle to see a prediction for this day! 🌸";
+                }
+            } else {
+                headerActive.classList.remove('hidden');
+                headerFuture.classList.add('hidden');
+                bodyActive.classList.remove('hidden');
+                bodyFuture.classList.add('hidden');
+                
+                const isToday = activeDate.getTime() === today.getTime();
+                dateLabelActive.innerText = isToday ? "Logging for Today" : `Logging for ${activeDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
+                
+                // Sync UI for existing logs
+                document.getElementById('btn-period-yes').classList.toggle('active', log.isPeriod === true);
+                document.getElementById('btn-period-no').classList.toggle('active', log.isPeriod === false);
+                document.querySelectorAll('.pain-opt').forEach(b => b.classList.toggle('active', parseInt(b.dataset.val) === (log.pain || 0)));
+                document.querySelectorAll('.mood-opt').forEach(b => b.classList.toggle('active', b.dataset.val === log.mood));
+            }
+
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById('log-modal').classList.add('open');
+        }
+
+        function updateLogKey(key, val) {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            if (activeDate > today) return; // Strong Logic: Stop future logging
+
+            const k = dateToKey(activeDate);
+            if (!appData.logs[k]) appData.logs[k] = {};
+            appData.logs[k][key] = val;
+            
+            if (key === 'isPeriod') {
+                document.getElementById('btn-period-yes').classList.toggle('active', val === true);
+                document.getElementById('btn-period-no').classList.toggle('active', val === false);
+            } else if (key === 'pain') {
+                document.querySelectorAll('.pain-opt').forEach(b => b.classList.toggle('active', parseInt(b.dataset.val) === val));
+            } else if (key === 'mood') {
+                document.querySelectorAll('.mood-opt').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+            }
+            updateUI();
+        }
+
+        function closeModal() {
+            document.getElementById('log-modal').classList.remove('open');
+            setTimeout(() => document.getElementById('modal-overlay').classList.add('hidden'), 300);
+        }
+
+        function openSettings() {
+            document.getElementById('setting-cycle-len').value = appData.settings.cycleLength;
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+
+        function saveSettings() {
+            const val = parseInt(document.getElementById('setting-cycle-len').value);
+            if (val >= 15 && val <= 50) appData.settings.cycleLength = val;
+            closeSettings();
+            updateUI();
+        }
+
+        window.onload = () => {
+            initPWA(); loadFromStorage(); updateUI();
+            setTimeout(() => {
+                const s = document.getElementById('splash-screen');
+                if (s) { s.style.opacity = '0'; setTimeout(() => s.style.visibility = 'hidden', 600); }
+            }, 2500);
+            document.getElementById('current-date-display').innerText = new Date().toLocaleDateString('en-US', {weekday:'long', day:'numeric', month:'long'});
+        };
+
+        async function initPWA() {
+            try {
+                const m = { name:"HappyFlow", short_name:"HappyFlow", start_url:".", display:"standalone", background_color:"#fffafa", theme_color:"#ff4d6d", icons:[{src:"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/svgs/solid/heart.svg",sizes:"512x512",type:"image/svg+xml"}] };
+                document.querySelector('#manifest-link').href = URL.createObjectURL(new Blob([JSON.stringify(m)], {type:'application/json'}));
+            } catch (e) {}
+        }
+
+        async function toggleNotifications() {
+            const toggle = document.getElementById('notify-toggle');
+            if (toggle.checked) {
+                const permission = await Notification.requestPermission();
+                if (permission === "granted") appData.settings.notifications = true;
+                else { toggle.checked = false; appData.settings.notifications = false; }
+            } else appData.settings.notifications = false;
+            saveToStorage();
+        }
+
+        function saveToStorage() { localStorage.setItem('happyFlowData', JSON.stringify(appData)); }
+        function loadFromStorage() { const s = localStorage.getItem('happyFlowData'); if(s) { const p = JSON.parse(s); appData.settings = p.settings || appData.settings; appData.logs = p.logs || {}; } }
+        function dateToKey(d) { const x = new Date(d); x.setHours(0,0,0,0); return x.toISOString().split('T')[0]; }
+        function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate()+n); return r; }
+        function changeMonth(n) { appData.viewDate.setMonth(appData.viewDate.getMonth()+n); renderCalendar(); }
+        function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); document.getElementById('modal-overlay').classList.add('hidden'); }
+        function requestReset() { localStorage.removeItem('happyFlowData'); location.reload(); }
+        function closeAllModals() { closeModal(); closeSettings(); }
+    </script>
+</body>
+</html>
